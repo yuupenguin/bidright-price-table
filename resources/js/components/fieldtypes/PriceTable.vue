@@ -1,29 +1,36 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { Fieldtype } from '@statamic/cms';
 import { calculateTable, exportCsv, formatMoney, normalizeTable, parseCsv } from '../../price-table.js';
 
 const emit = defineEmits(Fieldtype.emits);
 const props = defineProps(Fieldtype.props);
-const { expose, update } = Fieldtype.use(emit, props);
+const { expose, update, isReadOnly } = Fieldtype.use(emit, props);
 defineExpose(expose);
 
 const message = ref('');
-const table = computed(() => {
+// Draft keeps raw keystrokes (trailing spaces, partial numbers) intact;
+// only the normalized value is emitted to Statamic.
+const draft = reactive((() => {
   const normalized = normalizeTable(props.value || {}, props.config || {});
   if (!normalized.rows.length) normalized.rows.push(blankRow());
   return normalized;
-});
+})());
+const table = computed(() => draft);
 const totals = computed(() => calculateTable(table.value));
 
 function blankRow() {
   return { item: '', description: '', unit: '', quantity: 1, unit_price: 0, tax_rate: null };
 }
 function commit(next) {
-  update(normalizeTable(next, props.config || {}));
+  Object.assign(draft, next);
+  if (!draft.rows.length) draft.rows.push(blankRow());
+  update(normalizeTable(draft, props.config || {}));
 }
 function setField(field, value) {
-  commit({ ...table.value, [field]: value });
+  const next = { ...table.value, [field]: value };
+  if (field === 'currency') next.decimals = String(value).toUpperCase() === 'JPY' ? 0 : 2;
+  commit(next);
 }
 function setRow(index, field, value) {
   const rows = table.value.rows.map((row, i) => i === index ? { ...row, [field]: value } : row);
@@ -47,6 +54,12 @@ async function importCsv(event) {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    message.value = 'CSV file is too large (2 MB limit).';
+    return;
+  }
+  const hasRows = table.value.rows.some((row) => row.item || row.unit_price);
+  if (hasRows && !window.confirm('Replace the current rows with the CSV contents?')) return;
   const result = parseCsv(await file.text());
   if (!result.rows.length) {
     message.value = result.errors.join(' ') || 'No rows were imported.';
@@ -68,6 +81,7 @@ const money = (amount) => formatMoney(amount, totals.value);
 
 <template>
   <div class="bidright-price-table-field">
+    <fieldset :disabled="isReadOnly" class="bpt-fieldset">
     <div class="bpt-settings">
       <label>Currency
         <input :value="table.currency" maxlength="3" autocomplete="off" @input="setField('currency', $event.target.value.toUpperCase())">
@@ -86,6 +100,9 @@ const money = (amount) => formatMoney(amount, totals.value);
             <option value="fixed">Fixed</option>
           </select>
         </span>
+      </label>
+      <label>Decimals
+        <input :value="table.decimals" type="number" min="0" max="4" step="1" @input="setField('decimals', $event.target.value)">
       </label>
       <label class="bpt-check">
         <input :checked="table.tax_inclusive" type="checkbox" @change="setField('tax_inclusive', $event.target.checked)">
@@ -123,7 +140,7 @@ const money = (amount) => formatMoney(amount, totals.value);
     <div class="bpt-footer">
       <div class="bpt-tools">
         <button type="button" @click="addRow">Add row</button>
-        <label class="bpt-file">Import CSV<input type="file" accept=".csv,text/csv" @change="importCsv"></label>
+        <label class="bpt-file">Import CSV<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" @change="importCsv"></label>
         <button type="button" @click="downloadCsv">Export CSV</button>
       </div>
       <dl class="bpt-totals" aria-live="polite">
@@ -134,5 +151,6 @@ const money = (amount) => formatMoney(amount, totals.value);
       </dl>
     </div>
     <p v-if="message" class="bpt-message" role="status">{{ message }}</p>
+    </fieldset>
   </div>
 </template>

@@ -107,5 +107,12 @@ $roundTrip = Csv::parse($exported);
 check('export round trip rows', count($roundTrip['rows']), 1);
 near('export round trip price', $roundTrip['rows'][0]['unit_price'], 10);
 
+$blank = PriceTable::calculate(['rows' => [['item' => '', 'quantity' => 1, 'unit_price' => 0]]]);
+check('blank row dropped', $blank['is_empty'], true);
+$euro = Csv::parse("item;quantity;unit_price\nA;1,5;10,50\n");
+near('decimal comma quantity', $euro['rows'][0]['quantity'], 1.5);
+near('decimal comma price', $euro['rows'][0]['unit_price'], 10.5);
+check('export BOM', str_starts_with($exported, "\xEF\xBB\xBF"), true);
+
 echo "\n{$count} checks, {$failures} failures\n";
 exit($failures ? 1 : 0);

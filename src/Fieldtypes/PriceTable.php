@@ -9,6 +9,8 @@ class PriceTable extends Fieldtype
 {
     protected static $handle = 'bidright_price_table';
 
+    protected static $title = 'BidRight Price Table';
+
     public $categories = ['structured'];
 
     protected $keywords = ['price', 'pricing', 'estimate', 'quote', 'table', 'csv', 'invoice', 'menu'];

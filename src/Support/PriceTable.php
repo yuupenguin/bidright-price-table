@@ -28,7 +28,7 @@ final class PriceTable
             $taxRate = array_key_exists('tax_rate', $row) && $row['tax_rate'] !== null && $row['tax_rate'] !== ''
                 ? self::number($row['tax_rate'], 0, 100)
                 : null;
-            if ($item === '' && $description === '' && $quantity == 0 && $unitPrice == 0) {
+            if ($item === '' && $description === '' && $unit === '' && $unitPrice == 0) {
                 continue;
             }
             $rows[] = [
@@ -148,7 +148,7 @@ final class PriceTable
 
     private static function text($value, int $max): string
     {
-        $text = trim((string) $value);
+        $text = trim(is_scalar($value) ? (string) $value : '');
         return function_exists('mb_substr') ? mb_substr($text, 0, $max) : substr($text, 0, $max);
     }
 

@@ -68,3 +68,23 @@ test('invalid input is clamped', () => {
   assert.equal(result.rows[0].quantity, 0);
   assert.equal(result.rows[0].unit_price, 0);
 });
+
+test('blank row with quantity 1 is dropped', () => {
+  const result = calculateTable({ rows: [{ item: '', description: '', unit: '', quantity: 1, unit_price: 0 }] });
+  assert.equal(result.is_empty, true);
+});
+
+test('semicolon CSV uses decimal comma', () => {
+  const parsed = parseCsv('item;quantity;unit_price\nA;1,5;10,50\n');
+  assert.equal(parsed.rows[0].quantity, 1.5);
+  assert.equal(parsed.rows[0].unit_price, 10.5);
+});
+
+test('half-cent rounding is half-up', () => {
+  const result = calculateTable({ rows: [{ item: 'A', quantity: 1, unit_price: 2.135 }] });
+  assert.equal(result.total, 2.14);
+});
+
+test('export starts with BOM for Excel', () => {
+  assert.equal(exportCsv({ rows: [{ item: 'A', quantity: 1, unit_price: 1 }] }).charCodeAt(0), 0xFEFF);
+});

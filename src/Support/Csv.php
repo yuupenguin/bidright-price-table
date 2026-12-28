@@ -5,18 +5,21 @@ namespace Yuupenguin\BidRightPriceTable\Support;
 final class Csv
 {
     private const ALIASES = [
-        'item' => ['item', 'name', 'title', 'description_item'],
-        'description' => ['description', 'details', 'note', 'notes'],
-        'unit' => ['unit', 'uom'],
-        'quantity' => ['quantity', 'qty', 'amount'],
-        'unit_price' => ['unit_price', 'unit price', 'price', 'rate'],
-        'tax_rate' => ['tax_rate', 'tax rate', 'tax', 'vat', 'vat_rate'],
+        'item' => ['item', 'name', 'title', 'description_item', '品目', '項目'],
+        'description' => ['description', 'details', 'note', 'notes', '説明', '備考'],
+        'unit' => ['unit', 'uom', '単位'],
+        'quantity' => ['quantity', 'qty', '数量'],
+        'unit_price' => ['unit_price', 'unit price', 'price', 'rate', '単価', '価格'],
+        'tax_rate' => ['tax_rate', 'tax rate', 'tax', 'vat', 'vat_rate', '税率'],
     ];
 
     /** @return array{rows: array, errors: array<int,string>} */
     public static function parse(string $csv): array
     {
         $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
+        if (preg_match('/^sep=./i', $csv)) {
+            $csv = preg_replace('/^[^\r\n]*(\r\n|\r|\n)/', '', $csv, 1);
+        }
         $lines = preg_split('/\r\n|\r|\n/', trim($csv));
         if (! $lines || trim($lines[0]) === '') {
             return ['rows' => [], 'errors' => ['CSV is empty.']];
@@ -58,7 +61,7 @@ final class Csv
             $priceRaw = $get('unit_price');
             $taxRaw = $get('tax_rate');
             foreach (['quantity' => $quantityRaw, 'unit_price' => $priceRaw, 'tax_rate' => $taxRaw] as $field => $raw) {
-                if ($raw !== '' && ! is_numeric(str_replace([',', ' '], '', $raw))) {
+                if ($raw !== '' && self::parseNumber($raw, $delimiter) === null) {
                     $errors[] = "Line {$line}: {$field} is not a number.";
                 }
             }
@@ -66,9 +69,9 @@ final class Csv
                 'item' => $get('item'),
                 'description' => $get('description'),
                 'unit' => $get('unit'),
-                'quantity' => $quantityRaw === '' ? 1 : (float) str_replace([',', ' '], '', $quantityRaw),
-                'unit_price' => $priceRaw === '' ? 0 : (float) str_replace([',', ' '], '', $priceRaw),
-                'tax_rate' => $taxRaw === '' ? null : (float) str_replace([',', ' '], '', $taxRaw),
+                'quantity' => $quantityRaw === '' ? 1 : (self::parseNumber($quantityRaw, $delimiter) ?? 0.0),
+                'unit_price' => $priceRaw === '' ? 0 : (self::parseNumber($priceRaw, $delimiter) ?? 0.0),
+                'tax_rate' => $taxRaw === '' ? null : self::parseNumber($taxRaw, $delimiter),
             ];
             if (count($rows) >= 500) {
                 $errors[] = 'Only the first 500 rows were imported.';
@@ -98,7 +101,28 @@ final class Csv
         rewind($stream);
         $csv = stream_get_contents($stream);
         fclose($stream);
-        return $csv === false ? '' : $csv;
+        return $csv === false ? '' : "\xEF\xBB\xBF".$csv;
+    }
+
+    private static function parseNumber(string $raw, string $delimiter): ?float
+    {
+        $text = preg_replace('/[%\s]/u', '', trim($raw));
+        $text = preg_replace('/^[$¥€£]/u', '', $text);
+        if ($text === '') {
+            return null;
+        }
+        if ($delimiter !== ',') {
+            if (str_contains($text, ',') && str_contains($text, '.')) {
+                $text = strrpos($text, ',') > strrpos($text, '.')
+                    ? str_replace(',', '.', str_replace('.', '', $text))
+                    : str_replace(',', '', $text);
+            } elseif (str_contains($text, ',')) {
+                $text = str_replace(',', '.', $text);
+            }
+        } else {
+            $text = str_replace(',', '', $text);
+        }
+        return preg_match('/^-?\d+(\.\d+)?$/', $text) ? (float) $text : null;
     }
 
     private static function detectDelimiter(string $header): string

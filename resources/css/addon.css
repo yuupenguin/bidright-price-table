@@ -1,5 +1,6 @@
 @layer addon-utilities {
   .bidright-price-table-field { display: grid; gap: 1rem; }
+  .bpt-fieldset { display: grid; gap: 1rem; border: 0; margin: 0; padding: 0; min-width: 0; }
   .bidright-price-table-field input, .bidright-price-table-field select {
     width: 100%; min-height: 2.25rem; padding: .4rem .55rem;
     border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
