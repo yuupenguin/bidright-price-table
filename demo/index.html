@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BidRight Price Table — Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 56rem; padding: 0 1rem; color: #1a2b26; }
+  h1 { font-size: 1.5rem; }
+  table { width: 100%; border-collapse: collapse; }
+  caption { text-align: left; font-weight: 700; padding: .5rem 0; }
+  th, td { padding: .55rem .75rem; border-bottom: 1px solid #d8e2dc; text-align: left; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tfoot th, tfoot td { border-bottom: none; }
+  .total { font-size: 1.1rem; font-weight: 700; border-top: 2px solid #14532d; }
+  small { color: #5b6f66; }
+</style>
+</head>
+<body>
+<h1>BidRight Price Table — front-end demo</h1>
+<p><small>Rendered from the same calculation logic the addon ships
+(<code>resources/js/price-table.js</code>). This page is a local demo, not a
+Marketplace screenshot.</small></p>
+<div id="demo"></div>
+<script type="module">
+import { calculateTable, formatMoney } from '../resources/js/price-table.js';
+
+const table = calculateTable({
+  currency: 'USD', locale: 'en-US', tax_rate: 10,
+  discount_type: 'percent', discount_value: 5,
+  rows: [
+    { item: 'Website design', description: 'Homepage and pricing pages', unit: 'hour', quantity: 8, unit_price: 75 },
+    { item: 'Copy editing', description: '', unit: 'hour', quantity: 3, unit_price: 60, tax_rate: 0 },
+    { item: 'Hosting setup', description: 'First month included', unit: 'month', quantity: 1, unit_price: 50 },
+  ],
+});
+const money = (amount) => formatMoney(amount, table);
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.querySelector('#demo').innerHTML = `
+<table>
+  <caption>Estimate</caption>
+  <thead><tr><th scope="col">Item</th><th scope="col">Unit</th>
+  <th scope="col" class="num">Quantity</th><th scope="col" class="num">Unit price</th>
+  <th scope="col" class="num">Amount</th></tr></thead>
+  <tbody>${table.rows.map((row) => `<tr>
+    <th scope="row">${esc(row.item)}${row.description ? `<br><small>${esc(row.description)}</small>` : ''}</th>
+    <td>${esc(row.unit)}</td><td class="num">${row.quantity}</td>
+    <td class="num">${money(row.unit_price)}</td><td class="num">${money(row.line_total)}</td></tr>`).join('')}
+  </tbody>
+  <tfoot>
+    <tr><th scope="row" colspan="4" class="num">Subtotal</th><td class="num">${money(table.subtotal)}</td></tr>
+    <tr><th scope="row" colspan="4" class="num">Discount</th><td class="num">−${money(table.discount)}</td></tr>
+    <tr><th scope="row" colspan="4" class="num">Tax</th><td class="num">${money(table.tax)}</td></tr>
+    <tr class="total"><th scope="row" colspan="4" class="num">Total</th><td class="num">${money(table.total)}</td></tr>
+  </tfoot>
+</table>`;
+</script>
+</body>
+</html>

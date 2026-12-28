@@ -1,0 +1,9 @@
+# Add to any blueprint's fields:
+-
+  handle: price_table
+  field:
+    type: bidright_price_table
+    display: Price Table
+    currency: USD
+    locale: en-US
+    tax_rate: 10
